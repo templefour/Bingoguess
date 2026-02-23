@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>猜数字小游戏 - 经典逻辑推理挑战</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#36CFC9',
+                        accent: '#FF7D00',
+                        dark: '#1D2129',
+                        light: '#F2F3F5'
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                    animation: {
+                        'bounce-slow': 'bounce 3s infinite',
+                        'fade-in': 'fadeIn 0.5s ease-in-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        }
+                    }
+                },
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            }
+            .card-hover {
+                transition: all 0.3s ease;
+            }
+            .card-hover:hover {
+                transform: translateY(-5px);
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            }
+            .input-focus {
+                @apply focus:ring-2 focus:ring-primary/50 focus:border-primary focus:outline-none transition-all duration-300;
+            }
+            .btn-primary {
+                @apply bg-primary hover:bg-primary/90 text-white font-medium py-2 px-6 rounded-lg transition-all duration-300 shadow-md hover:shadow-lg transform hover:-translate-y-0.5 active:translate-y-0;
+            }
+            .btn-secondary {
+                @apply bg-gray-200 hover:bg-gray-300 text-gray-800 font-medium py-2 px-6 rounded-lg transition-all duration-300;
+            }
+        }
+    </style>
+</head>
+<body class="font-inter bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen flex flex-col items-center justify-center p-4 text-dark">
+    <!-- 游戏容器 -->
+    <div class="max-w-2xl w-full mx-auto">
+        <!-- 游戏标题 -->
+        <header class="text-center mb-8 animate-fade-in">
+            <h1 class="text-[clamp(2rem,5vw,3rem)] font-bold text-primary mb-2 text-shadow">猜数字游戏</h1>
+            <p class="text-gray-600 text-lg">经典逻辑推理挑战 · 用最少的次数猜出四位数密码</p>
+        </header>
+
+        <!-- 游戏卡片 -->
+        <div class="bg-white rounded-2xl shadow-xl overflow-hidden mb-8 animate-slide-up">
+            <!-- 游戏状态和记分板 -->
+            <div class="bg-primary/5 p-4 border-b border-primary/10 flex flex-wrap justify-between items-center">
+                <div class="flex items-center space-x-4 mb-2 sm:mb-0">
+                    <div class="bg-white px-4 py-2 rounded-lg shadow-sm flex items-center">
+                        <i class="fa fa-clock-o text-primary mr-2"></i>
+                        <span class="font-medium">猜测次数: <span id="attempts" class="text-accent font-bold">0</span></span>
+                    </div>
+                    <div class="bg-white px-4 py-2 rounded-lg shadow-sm flex items-center">
+                        <i class="fa fa-trophy text-primary mr-2"></i>
+                        <span class="font-medium">最佳记录: <span id="best-score" class="text-accent font-bold">--</span></span>
+                    </div>
+                </div>
+                <button id="rules-btn" class="btn-secondary flex items-center">
+                    <i class="fa fa-info-circle mr-2"></i> 游戏规则
+                </button>
+            </div>
+
+            <!-- 游戏区域 -->
+            <div class="p-6">
+                <!-- 输入区域 -->
+                <div class="mb-8">
+                    <label for="guess-input" class="block text-gray-700 font-medium mb-2">请输入4位不重复的数字:</label>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input 
+                            type="text" 
+                            id="guess-input" 
+                            maxlength="4" 
+                            class="flex-1 px-6 py-4 text-2xl text-center border-2 border-gray-300 rounded-xl input-focus"
+                            placeholder="例如: 1234"
+                            autocomplete="off"
+                        >
+                        <button id="submit-guess" class="btn-primary text-lg">
+                            <i class="fa fa-paper-plane mr-2"></i> 提交猜测
+                        </button>
+                    </div>
+                    <p id="input-error" class="hidden mt-2 text-red-500 text-sm flex items-center">
+                        <i class="fa fa-exclamation-circle mr-1"></i> 
+                        <span>请输入4位不重复的数字</span>
+                    </p>
+                </div>
+
+                <!-- 提示信息 -->
+                <div id="hint-area" class="mb-6 hidden">
+                    <div class="bg-gray-50 border-l-4 border-primary p-4 rounded-r-lg">
+                        <h3 class="font-medium text-lg mb-1">提示</h3>
+                        <p id="hint-text" class="text-gray-700"></p>
+                    </div>
+                </div>
+
+                <!-- 历史记录 -->
+                <div>
+                    <h3 class="font-medium text-lg mb-3 flex items-center">
+                        <i class="fa fa-history text-primary mr-2"></i> 猜测历史
+                    </h3>
+                    <div id="history-container" class="space-y-2 max-h-60 overflow-y-auto pr-2">
+                        <div class="text-gray-500 italic text-center py-8 border border-dashed border-gray-200 rounded-lg">
+                            开始你的第一次猜测吧！
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 游戏控制 -->
+            <div class="bg-gray-50 p-4 border-t border-gray-100 flex justify-center">
+                <button id="reset-game" class="btn-primary">
+                    <i class="fa fa-refresh mr-2"></i> 重新开始
+                </button>
+            </div>
+        </div>
+
+        <!-- 游戏结果弹窗 -->
+        <div id="result-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 transform transition-all">
+                <div class="text-center">
+                    <div class="w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fa fa-check text-4xl text-primary"></i>
+                    </div>
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">恭喜你猜对了！</h2>
+                    <p class="text-gray-600 mb-6">你用了 <span id="final-attempts" class="font-bold text-accent text-xl">0</span> 次猜出了正确答案</p>
+                    <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                        <button id="new-game-btn" class="btn-primary">开始新游戏</button>
+                        <button id="close-result-btn" class="btn-secondary">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 游戏规则弹窗 -->
+        <div id="rules-modal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 hidden">
+            <div class="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full mx-4 max-h-[80vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-bold text-primary">游戏规则</h2>
+                    <button id="close-rules-btn" class="text-gray-500 hover:text-gray-700">
+                        <i class="fa fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div class="text-gray-700 space-y-4">
+                    <p>1. 系统会随机生成一个4位不重复的数字作为答案</p>
+                    <p>2. 你需要输入4位不重复的数字进行猜测</p>
+                    <p>3. 每次猜测后，系统会给出提示：</p>
+                    <ul class="list-disc list-inside ml-4 space-y-1">
+                        <li><strong>A</strong>：数字正确且位置正确</li>
+                        <li><strong>B</strong>：数字正确但位置不正确</li>
+                    </ul>
+                    <p>例如：答案是4297，你猜2093，则提示 <strong>1A1B</strong></p>
+                    <p>4. 目标是用最少的次数猜出正确答案</p>
+                    <p class="text-primary font-medium">祝你玩得开心，挑战最佳记录！</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 页脚 -->
+    <footer class="text-center text-gray-500 text-sm mt-8">
+        <p>© 2025 猜数字小游戏 | 用逻辑和推理挑战自我</p>
+    </footer>
+
+    <script>
+        // 游戏核心变量
+        let answer = [];          // 正确答案
+        let attempts = 0;         // 当前猜测次数
+        let gameHistory = [];     // 猜测历史
+        let isGameActive = false; // 游戏状态
+
+        // DOM元素
+        const guessInput = document.getElementById('guess-input');
+        const submitGuessBtn = document.getElementById('submit-guess');
+        const resetGameBtn = document.getElementById('reset-game');
+        const attemptsDisplay = document.getElementById('attempts');
+        const bestScoreDisplay = document.getElementById('best-score');
+        const historyContainer = document.getElementById('history-container');
+        const hintArea = document.getElementById('hint-area');
+        const hintText = document.getElementById('hint-text');
+        const inputError = document.getElementById('input-error');
+        const resultModal = document.getElementById('result-modal');
+        const finalAttemptsDisplay = document.getElementById('final-attempts');
+        const newGameBtn = document.getElementById('new-game-btn');
+        const closeResultBtn = document.getElementById('close-result-btn');
+        const rulesBtn = document.getElementById('rules-btn');
+        const rulesModal = document.getElementById('rules-modal');
+        const closeRulesBtn = document.getElementById('close-rules-btn');
+
+        // 初始化游戏
+        function initGame() {
+            // 生成随机四位数（不重复）
+            generateAnswer();
+            
+            // 重置游戏状态
+            attempts = 0;
+            gameHistory = [];
+            isGameActive = true;
+            
+            // 更新UI
+            attemptsDisplay.textContent = attempts;
+            updateHistoryDisplay();
+            hintArea.classList.add('hidden');
+            
+            // 获取并显示最佳记录
+            updateBestScoreDisplay();
+            
+            // 聚焦输入框
+            guessInput.focus();
+        }
+
+        // 生成随机四位数（不重复）
+        function generateAnswer() {
+            const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+            answer = [];
+            
+            for (let i = 0; i < 4; i++) {
+                const randomIndex = Math.floor(Math.random() * digits.length);
+                answer.push(digits.splice(randomIndex, 1)[0]);
+            }
+            
+            console.log('答案已生成:', answer.join('')); // 调试用
+        }
+
+        // 验证用户输入
+        function validateInput(input) {
+            // 必须是4位数字
+            if (!/^\d{4}$/.test(input)) return false;
+            
+            // 数字不能重复
+            const uniqueDigits = new Set(input.split(''));
+            return uniqueDigits.size === 4;
+        }
+
+        // 计算A和B的数量
+        function calculateAB(guess) {
+            let a = 0, b = 0;
+            const guessArr = guess.split('').map(Number);
+            const answerCopy = [...answer];
+            
+            // 先计算A（数字和位置都正确）
+            for (let i = 0; i < 4; i++) {
+                if (guessArr[i] === answerCopy[i]) {
+                    a++;
+                    answerCopy[i] = null; // 标记已匹配
+                    guessArr[i] = null;
+                }
+            }
+            
+            // 再计算B（数字正确但位置错误）
+            for (let i = 0; i < 4; i++) {
+                if (guessArr[i] !== null) {
+                    const index = answerCopy.indexOf(guessArr[i]);
+                    if (index !== -1) {
+                        b++;
+                        answerCopy[index] = null; // 避免重复计算
+                    }
+                }
+            }
+            
+            return { a, b };
+        }
+
+        // 处理猜测提交
+        function handleGuessSubmit() {
+            if (!isGameActive) return;
+            
+            const guess = guessInput.value.trim();
+            
+            // 验证输入
+            if (!validateInput(guess)) {
+                showInputError('请输入4位不重复的数字');
+                return;
+            }
+            
+            // 清除错误提示
+            hideInputError();
+            
+            // 增加猜测次数
+            attempts++;
+            attemptsDisplay.textContent = attempts;
+            
+            // 计算结果
+            const result = calculateAB(guess);
+            gameHistory.push({ guess, result });
+            
+            // 更新历史记录显示
+            updateHistoryDisplay();
+            
+            // 显示提示
+            showHint(`${result.a}A${result.b}B`);
+            
+            // 检查是否猜对
+            if (result.a === 4) {
+                endGame(true);
+                return;
+            }
+            
+            // 清空输入框
+            guessInput.value = '';
+            guessInput.focus();
+        }
+
+        // 更新历史记录显示
+        function updateHistoryDisplay() {
+            if (gameHistory.length === 0) {
+                historyContainer.innerHTML = `
+                    <div class="text-gray-500 italic text-center py-8 border border-dashed border-gray-200 rounded-lg">
+                        开始你的第一次猜测吧！
+                    </div>
+                `;
+                return;
+            }
+            
+            historyContainer.innerHTML = '';
+            
+            // 倒序显示历史记录（最新的在前面）
+            [...gameHistory].reverse().forEach((entry, index) => {
+                const historyItem = document.createElement('div');
+                historyItem.className = 'bg-gray-50 p-3 rounded-lg flex justify-between items-center animate-fade-in';
+                historyItem.style.animationDelay = `${index * 0.05}s`;
+                
+                historyItem.innerHTML = `
+                    <div class="flex items-center">
+                        <span class="bg-primary/10 text-primary w-8 h-8 rounded-full flex items-center justify-center font-medium mr-3">${gameHistory.length - index}</span>
+                        <span class="font-mono text-lg font-medium">${entry.guess}</span>
+                    </div>
+                    <div class="bg-primary text-white px-3 py-1 rounded-full font-medium">
+                        ${entry.result.a}A${entry.result.b}B
+                    </div>
+                `;
+                
+                historyContainer.appendChild(historyItem);
+            });
+            
+            // 滚动到底部
+            historyContainer.scrollTop = historyContainer.scrollHeight;
+        }
+
+        // 显示提示信息
+        function showHint(message) {
+            hintText.textContent = message;
+            hintArea.classList.remove('hidden');
+            
+            // 添加动画效果
+            hintArea.classList.add('animate-pulse-slow');
+            setTimeout(() => {
+                hintArea.classList.remove('animate-pulse-slow');
+            }, 1000);
+        }
+
+        // 显示输入错误
+        function showInputError(message) {
+            inputError.querySelector('span').textContent = message;
+            inputError.classList.remove('hidden');
+            
+            // 添加抖动动画
+            guessInput.classList.add('border-red-500');
+            guessInput.classList.add('animate-shake');
+            
+            setTimeout(() => {
+                guessInput.classList.remove('animate-shake');
+            }, 500);
+        }
+
+        // 隐藏输入错误
+        function hideInputError() {
+            inputError.classList.add('hidden');
+            guessInput.classList.remove('border-red-500');
+        }
+
+        // 结束游戏
+        function endGame(isWin) {
+            isGameActive = false;
+            
+            if (isWin) {
+                // 保存分数
+                saveScore(attempts);
+                updateBestScoreDisplay();
+                
+                // 显示胜利弹窗
+                finalAttemptsDisplay.textContent = attempts;
+                resultModal.classList.remove('hidden');
+                
+                // 添加庆祝效果
+                document.body.classList.add('celebrate');
+            }
+        }
+
+        // 保存分数到本地存储
+        function saveScore(score) {
+            const scores = JSON.parse(localStorage.getItem('guessNumberScores') || '[]');
+            scores.push(score);
+            localStorage.setItem('guessNumberScores', JSON.stringify(scores));
+        }
+
+        // 获取最佳分数
+        function getBestScore() {
+            const scores = JSON.parse(localStorage.getItem('guessNumberScores') || '[]');
+            return scores.length > 0 ? Math.min(...scores) : null;
+        }
+
+        // 更新最佳分数显示
+        function updateBestScoreDisplay() {
+            const bestScore = getBestScore();
+            bestScoreDisplay.textContent = bestScore ? bestScore : '--';
+        }
+
+        // 事件监听器
+        function setupEventListeners() {
+            // 提交猜测
+            submitGuessBtn.addEventListener('click', handleGuessSubmit);
+            
+            // 回车键提交
+            guessInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    handleGuessSubmit();
+                }
+            });
+            
+            // 重置游戏
+            resetGameBtn.addEventListener('click', initGame);
+            
+            // 新游戏按钮
+            newGameBtn.addEventListener('click', () => {
+                resultModal.classList.add('hidden');
+                initGame();
+            });
+            
+            // 关闭结果弹窗
+            closeResultBtn.addEventListener('click', () => {
+                resultModal.classList.add('hidden');
+            });
+            
+            // 打开规则弹窗
+            rulesBtn.addEventListener('click', () => {
+                rulesModal.classList.remove('hidden');
+            });
+            
+            // 关闭规则弹窗
+            closeRulesBtn.addEventListener('click', () => {
+                rulesModal.classList.add('hidden');
+            });
+            
+            // 点击模态框外部关闭
+            resultModal.addEventListener('click', (e) => {
+                if (e.target === resultModal) {
+                    resultModal.classList.add('hidden');
+                }
+            });
+            
+            rulesModal.addEventListener('click', (e) => {
+                if (e.target === rulesModal) {
+                    rulesModal.classList.add('hidden');
+                }
+            });
+        }
+
+        // 初始化游戏
+        document.addEventListener('DOMContentLoaded', () => {
+            setupEventListeners();
+            initGame();
+        });
+    </script>
+</body>
+</html>
